@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merry Christmas 2026 from your Bearcat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #070b16; color-scheme: dark; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  :root[data-theme="light"], :root[data-theme="dark"] { --bg: #070b16; }
+  html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+  body { -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="An animated tree made of letters, a raccoon Santa flying a sleigh, and the message Merry Christmas 2026 from your Bearcat"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+  const ROUND = '"Fredoka", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif';
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- seeded random ----------
+  function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rng = mulberry32(20261225);
+
+  // ---------- timeline (seconds) ----------
+  const T = {
+    build0: 1.5, build1: 12.5,
+    garland: 8.5, ornaments: 10.5, lights: 11.5,
+    star: 14.5, gifts: 15.5,
+    sleigh1: [17.5, 24.5], sleigh2: [24, 30.5],
+    panelFade: 26.5, text: 27.5, hint: 34
+  };
+
+  // ---------- tree geometry (unit space: y 0..1, radius ~0.42) ----------
+  const FOLIAGE = '%%%%###**+=';
+  const GREENS = [[63,163,77],[92,193,90],[46,125,50],[123,211,107],[76,175,80],[40,150,70]];
+  const points = [];
+  function radiusAt(y) {
+    const tiers = 7;
+    const tf = 1 - ((y * tiers) % 1);
+    return 0.39 * Math.pow(1 - y, 0.95) * (0.74 + 0.26 * tf);
+  }
+  // foliage on the surface
+  for (let i = 0; i < 7200; i++) {
+    const y = Math.pow(rng(), 0.82);
+    const r = radiusAt(y) * (0.86 + rng() * 0.14);
+    const a = rng() * Math.PI * 2;
+    const g = GREENS[(rng() * GREENS.length) | 0];
+    points.push({ kind: 0, y, r, a, ch: FOLIAGE[(rng() * FOLIAGE.length) | 0], col: g, delay: rng() });
+  }
+  // a little inner volume so gaps aren't empty
+  for (let i = 0; i < 1400; i++) {
+    const y = rng();
+    const r = radiusAt(y) * rng() * 0.7;
+    const a = rng() * Math.PI * 2;
+    points.push({ kind: 0, y, r, a, ch: '#%+'[(rng() * 3) | 0], col: [30, 95, 45], delay: rng() });
+  }
+  // trunk
+  for (let i = 0; i < 160; i++) {
+    const y = -0.06 * rng();
+    points.push({ kind: 0, y, r: 0.045 * Math.sqrt(rng()), a: rng() * Math.PI * 2, ch: '#H'[(rng() * 2) | 0], col: [120, 78, 40], delay: 0 });
+  }
+  // garland spirals
+  for (let s = 0; s < 2; s++) {
+    for (let i = 0; i < 520; i++) {
+      const t = 0.05 + (i / 520) * 0.86;
+      const y = t;
+      const a = t * Math.PI * 2 * 4.5 + s * Math.PI;
+      points.push({ kind: 1, y, r: radiusAt(y) * 0.98 + 0.008, a, ch: '~=~*'[(i + s) % 4], col: [240, 196, 92], delay: t });
+    }
+  }
+  // red ornaments
+  const ornaments = [];
+  for (let i = 0; i < 46; i++) {
+    const y = 0.06 + Math.pow(rng(), 0.9) * 0.78;
+    const o = { kind: 2, y, r: radiusAt(y) * 0.97 + 0.012, a: rng() * Math.PI * 2, ch: '@', col: rng() < 0.75 ? [222, 52, 60] : [205, 70, 160], delay: rng(), big: rng() < 0.5 };
+    ornaments.push(o); points.push(o);
+  }
+  // fairy lights
+  const lights = [];
+  for (let i = 0; i < 170; i++) {
+    const y = 0.03 + rng() * 0.9;
+    const warm = rng() < 0.8;
+    const l = { kind: 3, y, r: radiusAt(y) * 0.99 + 0.01, a: rng() * Math.PI * 2, ch: '@o*O'[(rng() * 4) | 0], col: warm ? [255, 214, 120] : [255, 250, 235], delay: rng(), ph: rng() * Math.PI * 2, sp: 1.5 + rng() * 3 };
+    lights.push(l); points.push(l);
+  }
+
+  // ---------- code shown in the editor panel ----------
+  const CODE = `// tree.js · a tree made of letters
+const tiers = 7, letters = '%#*+=-.';
+function radiusAt(y) {
+  const tf = 1 - ((y * tiers) % 1);
+  return 0.42 * (1 - y) * (0.74 + 0.26 * tf);
+}
+function build(n, rng) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const y = Math.pow(rng(), 0.82);
+    const a = rng() * Math.PI * 2;
+    pts.push({ y, a, r: radiusAt(y), ch: pick(letters) });
+  }
+  return pts;
+}
+function garland(turns = 4.5) {
+  return Array.from({ length: 520 }, (_, i) => {
+    const t = i / 520;
+    return { y: t, a: t * Math.PI * 2 * turns, ch: '~' };
+  });
+}
+const ornaments = scatter(46, { ch: '@', color: red });
+const lights = scatter(170, { ch: 'o', twinkle: true });
+function project(p, rot) {
+  const x = p.r * Math.cos(p.a + rot);
+  const z = p.r * Math.sin(p.a + rot);
+  const s = cam / (cam - z);
+  return { x: cx + x * s * h, y: base - p.y * h - z * tilt, z };
+}
+function draw(t) {
+  grid.clear();
+  for (const p of tree) grid.keepNearest(project(p, t * 0.35));
+  grid.render(ctx);
+  star.glow(t);
+  gifts.forEach(g => g.stack());
+}
+const santa = new Sleigh({ driver: 'raccoon', hat: true });
+santa.reins(rudolph, dasher);
+santa.fly({ from: 'left', to: 'right', bob: 0.6 });
+message.write('Merry Christmas 2026');
+message.write('from your Bearcat!', heart);
+requestAnimationFrame(loop);`.split('\n');
+  function tokenize(line) {
+    const out = []; // {text, color}
+    const cm = line.indexOf('//');
+    let code = cm >= 0 ? line.slice(0, cm) : line;
+    const comment = cm >= 0 ? line.slice(cm) : '';
+    const re = /('[^']*')|(\b\d+(?:\.\d+)?\b)|(\b(?:const|let|function|return|for|of|new|true)\b)|(\b(?:Math|Array|requestAnimationFrame)\b)|([A-Za-z_]\w*(?=\())/g;
+    let last = 0, m;
+    while ((m = re.exec(code))) {
+      if (m.index > last) out.push({ text: code.slice(last, m.index), color: '#c9d1e0' });
+      const col = m[1] ? '#9fd88a' : m[2] ? '#f5a35c' : m[3] ? '#c792ea' : m[4] ? '#6fc3ff' : '#ffd479';
+      out.push({ text: m[0], color: col });
+      last = m.index + m[0].length;
+    }
+    if (last < code.length) out.push({ text: code.slice(last), color: '#c9d1e0' });
+    if (comment) out.push({ text: comment, color: '#5b6782' });
+    return out;
+  }
+  const codeTokens = CODE.map(tokenize);
+  const codeLen = CODE.reduce((s, l) => s + l.length + 1, 0);
+
+  // ---------- pixel sprites ----------
+  const PAL = { K:'#1a1618', G:'#70707a', g:'#b4b4bc', D:'#46464f', W:'#f5f2eb', R:'#d6282c', r:'#8c1418', Y:'#f2c14e', B:'#7a4b2a', b:'#a8743f', N:'#ff3c3c', A:'#d6b478' };
+  function makeGrid(w, h) { return Array.from({ length: h }, () => Array(w).fill('.')); }
+  function stamp(g, rows, ox, oy) { rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') g[oy + j][ox + i] = c; })); }
+  const sleighGrid = (() => {
+    const g = makeGrid(36, 22);
+    stamp(g, ['....gK', '...gKg', '..KgK.', '.gKg..', 'KgK...'], 1, 7);           // ringed tail
+    stamp(g, ['WW...........', 'WWRRR........', 'GD.RRRRRR..DG', 'GD.RRRRRRR.DG',
+              'DKWWWWWWWWWKD', 'GGGGGGGGGGGGG', 'GWWGGGGGGGWWG', 'KKKKKGGGKKKKK',
+              'KKWKKKGKKKWKK', 'GKKKWWWWWKKKG', '..WWWWKWWWW..', '...WWWWWWW...'], 9, 0); // raccoon head + Santa hat
+    stamp(g, ['..RRRRWRRRRR.KK', '..RRRRWRRRRRRKK'], 9, 12);                      // red suit, paws on the reins
+    stamp(g, ['RRY.........................YY..', 'RRRY.......................YRRY.',
+              'RRRRYYYYYYYYYYYYYYYYYYYYYYYRRRR.', 'RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..',
+              '.RRRRRRRRRRYYYRRRRRRRRRRRRRRR...', '..rrrrrrrrrrrrrrrrrrrrrrrrrr..Y.',
+              '....Y......Y.........Y.....Y..Y.', '..YYYYYYYYYYYYYYYYYYYYYYYYYYYYY.'], 3, 13);   // sleigh
+    return g;
+  })();
+  const DEER_TOP = ['............A.A.A.', '.............AAA..', '..............BBB.', '..............BKbbN',
+                    '.............BBbb..', 'b...........YBB....', 'BBBBBBBBBBBBBB.....', '.BBBBBYBBBBBBB.....', '..BBBBBBBBBBBb.....'];
+  const deerA = [...DEER_TOP, '..B.B......B.B.....', '.B...B....B...B....', 'K.....K..K.....K...'];
+  const deerB = [...DEER_TOP, '...BB......BB......', '...B.B.....B.B.....', '...K.K.....K.K.....'];
+  function renderSprite(rows, px, nose) {
+    const h = rows.length, w = Math.max(...rows.map(r => r.length));
+    const c = document.createElement('canvas'); c.width = w * px; c.height = h * px;
+    const x = c.getContext('2d');
+    rows.forEach((row, j) => [...row].forEach((ch, i) => {
+      if (ch === '.') return;
+      let col = PAL[ch];
+      if (ch === 'N' && !nose) col = PAL.K;
+      x.fillStyle = col; x.fillRect(i * px, j * px, px, px);
+    }));
+    return c;
+  }
+
+  // ---------- glow sprites ----------
+  function glowSprite(rgb, size = 64) {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(0.25, `rgba(${rgb},0.45)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = g; x.fillRect(0, 0, size, size);
+    return c;
+  }
+  const GLOW_GOLD = glowSprite('255,205,110');
+  const GLOW_RED = glowSprite('255,60,70');
+  const GLOW_WHITE = glowSprite('255,245,225');
+
+  // ---------- layout / state ----------
+  let W, H, DPR, L = {};
+  let sprites = {};
+  let stars = [], snow = [], trail = [], textParts = [];
+  let start = performance.now();
+  let fontsReady = false;
+
+  function layout() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    const panelH = Math.min(Math.max(H * 0.19, 120), 190);
+    const sceneH = H - panelH;
+    const treeH = Math.min(sceneH * 0.66, W * 1.15);
+    const fs = Math.max(6, Math.round(treeH / 62));
+    L = {
+      panelH, sceneH, treeH, fs,
+      cw: fs * 0.62, ch: fs * 0.96,
+      cx: W / 2, baseY: sceneH * 0.86,
+      codeFs: Math.max(9, Math.min(13, W / 34)),
+    };
+    L.cols = Math.ceil(W / L.cw) + 1; L.rows = Math.ceil(H / L.ch) + 1;
+    L.zbuf = new Float32Array(L.cols * L.rows);
+    L.cell = new Array(L.cols * L.rows);
+    const px = Math.max(2, Math.round(Math.min(W * 0.85, L.treeH * 0.85, 640) / 84));
+    L.px = px;
+    sprites = {
+      sleigh: renderSprite(sleighGrid, px, false),
+      deerA: renderSprite(deerA, px, false), deerB: renderSprite(deerB, px, false),
+      leadA: renderSprite(deerA, px, true), leadB: renderSprite(deerB, px, true),
+    };
+    stars = Array.from({ length: Math.round(W * H / 3500) }, () => ({ x: rng() * W, y: rng() * H * 0.9, s: rng() < 0.12 ? 1.6 : 0.9, ph: rng() * 6.28, sp: 0.5 + rng() * 2 }));
+    snow = Array.from({ length: Math.round(W * H / 5000) }, () => newFlake(true));
+    if (fontsReady) buildText();
+  }
+  function newFlake(anyY) {
+    return { x: rng() * W, y: anyY ? rng() * H : -10, v: 12 + rng() * 30, d: rng() * 6.28, s: rng() < 0.15 ? 2 : 1.1, ch: rng() < 0.12 };
+  }
+
+  // ---------- message made of letters ----------
+  function buildText() {
+    const maxW = Math.min(W * 0.92, 760);
+    const off = document.createElement('canvas');
+    const o = off.getContext('2d');
+    let size1 = maxW / 6.6;
+    o.font = `600 ${size1}px ${ROUND}`;
+    const w1 = o.measureText('Merry Christmas').width;
+    if (w1 > maxW * 0.97) size1 *= maxW * 0.97 / w1;
+    size1 = Math.min(size1, (H - L.baseY - L.ch * 1.5 - 40) / 3.2);
+    const line3 = 'from your Bearcat! ';
+    let size3 = size1 * 0.64;
+    o.font = `600 ${size3}px ${ROUND}`;
+    let w3 = o.measureText(line3).width + size3;
+    if (w3 > maxW * 0.97) { size3 *= maxW * 0.97 / w3; }
+    const lh1 = size1 * 1.02;
+    off.width = Math.ceil(maxW); off.height = Math.ceil(lh1 * 2 + size3 * 1.6);
+    o.textBaseline = 'alphabetic'; o.textAlign = 'center';
+    o.font = `600 ${size1}px ${ROUND}`;
+    o.fillStyle = '#ffffff';
+    o.fillText('Merry Christmas', off.width / 2, size1 * 0.9);
+    o.fillText('2026', off.width / 2, size1 * 0.9 + lh1);
+    o.font = `600 ${size3}px ${ROUND}`;
+    w3 = o.measureText(line3).width;
+    const heartS = size3 * 0.95;
+    const x3 = off.width / 2 - (w3 + heartS) / 2;
+    const y3 = size1 * 0.9 + lh1 + size3 * 1.35;
+    o.textAlign = 'left'; o.fillStyle = '#ffd000';
+    o.fillText(line3, x3, y3);
+    // heart drawn as a path so every device shows the same red heart
+    const hx = x3 + w3 + heartS / 2, hy = y3 - heartS * 0.4, hs = heartS / 2;
+    o.fillStyle = '#ff0000';
+    o.beginPath();
+    o.moveTo(hx, hy + hs * 0.9);
+    o.bezierCurveTo(hx - hs * 1.25, hy + hs * 0.05, hx - hs * 0.95, hy - hs * 0.95, hx, hy - hs * 0.35);
+    o.bezierCurveTo(hx + hs * 0.95, hy - hs * 0.95, hx + hs * 1.25, hy + hs * 0.05, hx, hy + hs * 0.9);
+    o.fill();
+    const data = o.getImageData(0, 0, off.width, off.height).data;
+    const cell = Math.max(2.6, size3 / 9);
+    const ox = (W - off.width) / 2;
+    const below = H - L.baseY - L.ch * 1.5;
+    const oy = L.baseY + L.ch * 1.5 + Math.max(0, (below - off.height) / 2);
+    textParts = [];
+    for (let y = 0; y < off.height; y += cell * 1.15) {
+      for (let x = 0; x < off.width; x += cell * 0.8) {
+        const i = ((y | 0) * off.width + (x | 0)) * 4;
+        if (data[i + 3] < 120) continue;
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        let col, chars;
+        if (r > 200 && g < 80) { col = [255, 70, 85]; chars = '@@%#'; }
+        else if (b < 120) { col = [255, 220, 110]; chars = '*%#@+'; }
+        else { col = [238, 242, 255]; chars = '#%@*&'; }
+        textParts.push({
+          tx: ox + x, ty: oy + y, col, ch: chars[(rng() * chars.length) | 0],
+          sx: L.cx + (rng() - 0.5) * L.treeH * 0.8, sy: L.baseY - rng() * L.treeH,
+          delay: (x / off.width) * 1.4 + (y / off.height) * 0.8 + rng() * 0.4, ph: rng() * 6.28, sparkle: rng() < 0.06
+        });
+      }
+    }
+    L.textCell = cell;
+    L.textBottom = oy + off.height;
+  }
+
+  // ---------- helpers ----------
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const ease = t => 1 - Math.pow(1 - clamp(t), 3);
+  const easeBack = t => { t = clamp(t); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+
+  // ---------- drawing ----------
+  function drawBackground(t) {
+    const g = ctx.createRadialGradient(W / 2, H * 0.28, 0, W / 2, H * 0.28, Math.max(W, H) * 0.85);
+    g.addColorStop(0, '#1a2440'); g.addColorStop(0.55, '#0c1326'); g.addColorStop(1, '#060912');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (const s of stars) {
+      const a = 0.35 + 0.45 * Math.sin(t * s.sp + s.ph);
+      ctx.fillStyle = `rgba(220,228,255,${a.toFixed(2)})`;
+      ctx.fillRect(s.x, s.y, s.s, s.s);
+    }
+  }
+
+  function drawFloor() {
+    ctx.font = `${L.fs}px ${MONO}`;
+    ctx.textBaseline = 'middle';
+    const top = L.baseY - L.ch * 3;
+    for (let j = 0, y = top; y < H; j++, y += L.ch) {
+      const a = 0.05 + 0.1 * Math.max(0, 1 - j / 14);
+      ctx.fillStyle = `rgba(150,170,210,${a.toFixed(3)})`;
+      let line = '';
+      const n = Math.ceil(W / L.cw);
+      for (let i = 0; i < n; i++) line += ((i + j) % 3 === 0) ? '=' : '-';
+      ctx.fillText(line, 0, y);
+    }
+  }
+
+  function drawTree(t) {
+    const rot = t * 0.42;
+    const { cx, baseY, treeH, cw, ch, cols, rows, zbuf, cell } = L;
+    zbuf.fill(-1e9);
+    cell.fill(undefined);
+    const cam = 2.4, tilt = 0.16;
+    const buildP = (t - T.build0) / (T.build1 - T.build0);
+    const glows = [];
+    for (const p of points) {
+      // reveal timing per kind
+      let vis;
+      if (p.kind === 0) vis = buildP * 1.25 - (p.y * 0.95 + p.delay * 0.25);
+      else if (p.kind === 1) vis = (t - T.garland) / 4 - p.delay;
+      else if (p.kind === 2) vis = (t - T.ornaments) / 3.5 - p.delay;
+      else vis = (t - T.lights) / 3.5 - p.delay;
+      if (vis < 0) continue;
+      const ang = p.a + rot;
+      const x = p.r * Math.cos(ang), z = p.r * Math.sin(ang);
+      const s = cam / (cam - z);
+      const sx = cx + x * s * treeH;
+      const sy = baseY - p.y * treeH * (0.96 + 0.04 * s) - z * tilt * treeH;
+      const gx = (sx / cw) | 0, gy = (sy / ch) | 0;
+      if (gx < 0 || gy < 0 || gx >= cols || gy >= rows) continue;
+      const idx = gy * cols + gx;
+      const depth = z + (p.kind ? 0.03 : 0);
+      if (depth > zbuf[idx]) { zbuf[idx] = depth; cell[idx] = { p, z, fresh: vis }; }
+      if (p.kind === 2 && p.big && z > -0.05) {
+        const j = idx + 1;
+        if (gx + 1 < cols && depth > zbuf[j]) { zbuf[j] = depth; cell[j] = { p, z, fresh: vis }; }
+      }
+      if ((p.kind === 3 || p.kind === 2) && z > -0.12) glows.push({ p, sx, sy, z, vis });
+    }
+    ctx.font = `700 ${L.fs}px ${MONO}`;
+    ctx.textBaseline = 'middle';
+    let count = 0;
+    for (let i = 0; i < cell.length; i++) {
+      const c = cell[i];
+      if (!c) continue;
+      const p = c.p;
+      let b = 0.45 + 0.8 * clamp((c.z + 0.39) / 0.78);
+      let ch2 = p.ch;
+      if (p.kind === 3) b = Math.max(b, 0.55) * (0.65 + 0.35 * Math.sin(t * p.sp + p.ph)) + 0.25;
+      if (c.fresh < 0.08) { ch2 = '@'; b = 1.25; } // newly typed letters flash
+      const [r, g, bl] = p.col;
+      ctx.fillStyle = `rgb(${Math.min(255, r * b) | 0},${Math.min(255, g * b) | 0},${Math.min(255, bl * b) | 0})`;
+      ctx.fillText(ch2, (i % cols) * cw, ((i / cols) | 0) * ch + ch / 2);
+      count++;
+    }
+    // glows (additive)
+    ctx.globalCompositeOperation = 'lighter';
+    for (const g of glows) {
+      const front = clamp((g.z + 0.12) / 0.5);
+      const pop = clamp(g.vis * 4);
+      if (g.p.kind === 3) {
+        const tw = 0.55 + 0.45 * Math.sin(t * g.p.sp + g.p.ph);
+        const sz = L.fs * (2.2 + tw * 1.4);
+        ctx.globalAlpha = 0.55 * front * tw * pop;
+        ctx.drawImage(g.p.col[2] > 200 ? GLOW_WHITE : GLOW_GOLD, g.sx - sz / 2 + L.cw / 2, g.sy - sz / 2, sz, sz);
+      } else {
+        const sz = L.fs * (g.p.big ? 3 : 2.2);
+        ctx.globalAlpha = 0.35 * front * pop;
+        ctx.drawImage(GLOW_RED, g.sx - sz / 2 + L.cw / 2, g.sy - sz / 2, sz, sz);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    return { count, rot };
+  }
+
+  function drawStar(t) {
+    const k = easeBack((t - T.star) / 0.9);
+    if (k <= 0) return;
+    const x = L.cx, y = L.baseY - L.treeH * 1.035;
+    const R = L.treeH * 0.055 * k;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalCompositeOperation = 'lighter';
+    const pulse = 0.85 + 0.15 * Math.sin(t * 2.2);
+    ctx.globalAlpha = 0.9 * clamp(k);
+    ctx.drawImage(GLOW_GOLD, -R * 4 * pulse, -R * 4 * pulse, R * 8 * pulse, R * 8 * pulse);
+    // rays
+    ctx.rotate(t * 0.25);
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      const len = R * (i % 2 ? 2.2 : 3.4) * pulse;
+      const g = ctx.createLinearGradient(0, 0, 0, -len);
+      g.addColorStop(0, 'rgba(255,220,140,0.7)'); g.addColorStop(1, 'rgba(255,220,140,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.moveTo(-R * 0.06, 0); ctx.lineTo(0, -len); ctx.lineTo(R * 0.06, 0); ctx.fill();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const rr = i % 2 ? R * 0.45 : R;
+      ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    ctx.closePath();
+    const sg = ctx.createRadialGradient(0, -R * 0.2, 0, 0, 0, R);
+    sg.addColorStop(0, '#fff4c4'); sg.addColorStop(0.5, '#ffd257'); sg.addColorStop(1, '#e09a1c');
+    ctx.fillStyle = sg; ctx.fill();
+    ctx.lineWidth = Math.max(1, R * 0.06); ctx.strokeStyle = 'rgba(255,240,190,0.8)'; ctx.stroke();
+    ctx.restore();
+  }
+
+  const GIFTS = [
+    { dx: -0.36, w: 6, h: 5, box: [70, 105, 220], rib: [242, 193, 78], d: 0 },
+    { dx: -0.17, w: 5, h: 4, box: [214, 40, 44], rib: [245, 242, 235], d: 0.25 },
+    { dx: 0.14, w: 7, h: 6, box: [214, 40, 44], rib: [242, 193, 78], d: 0.5 },
+    { dx: 0.34, w: 5, h: 5, box: [242, 193, 78], rib: [214, 40, 44], d: 0.75 },
+  ];
+  function drawGifts(t) {
+    ctx.font = `700 ${L.fs}px ${MONO}`;
+    ctx.textBaseline = 'middle';
+    for (const g of GIFTS) {
+      const k = easeBack((t - T.gifts - g.d) / 0.7);
+      if (k <= 0) continue;
+      const x0 = L.cx + g.dx * L.treeH * 1.05 - (g.w * L.cw) / 2;
+      const yBottom = L.baseY + L.ch * 1.2;
+      const hh = Math.max(1, Math.round(g.h * k));
+      for (let j = 0; j < hh; j++) {
+        for (let i = 0; i < g.w; i++) {
+          const ribbon = i === (g.w >> 1) || j === ((hh / 2) | 0);
+          const c = ribbon ? g.rib : g.box;
+          const shade = 0.75 + 0.25 * (1 - i / g.w);
+          ctx.fillStyle = `rgb(${c[0] * shade | 0},${c[1] * shade | 0},${c[2] * shade | 0})`;
+          ctx.fillText(ribbon ? '%' : '#', x0 + i * L.cw, yBottom - (hh - j) * L.ch);
+        }
+      }
+      if (k > 0.9) {
+        ctx.fillStyle = `rgb(${g.rib.join(',')})`;
+        const bx = x0 + (g.w >> 1) * L.cw;
+        ctx.fillText('@', bx - L.cw, yBottom - (hh + 1) * L.ch);
+        ctx.fillText('@', bx + L.cw, yBottom - (hh + 1) * L.ch);
+      }
+    }
+  }
+
+  function drawSleigh(t, dt, pass) {
+    const [t0, t1] = pass === 1 ? T.sleigh1 : T.sleigh2;
+    if (t < t0 || t > t1) return;
+    const u = (t - t0) / (t1 - t0);
+    const far = pass === 2;
+    const scale = far ? 0.55 : 1;
+    const px = L.px * scale;
+    const sw = sprites.sleigh.width * scale, sh = sprites.sleigh.height * scale;
+    const dw = sprites.deerA.width * scale, dh = sprites.deerA.height * scale;
+    const total = sw + px * 5 + dw * 2 + px * 2;
+    const dir = far ? -1 : 1;
+    const xLead = dir > 0 ? -total + u * (W + total * 1.6) : W + total - u * (W + total * 1.6);
+    const yBase = (far ? L.baseY - L.treeH * 0.95 : L.baseY - L.treeH * 0.62) + Math.sin(u * Math.PI * 2) * L.treeH * 0.04 - Math.sin(u * Math.PI) * L.treeH * 0.08;
+    const legs = Math.floor(t * 8) % 2;
+    ctx.save();
+    ctx.globalAlpha = far ? 0.75 : 1;
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(xLead, yBase);
+    if (dir < 0) ctx.scale(-1, 1);
+    // positions in local space (facing right)
+    const sX = 0, sY = 0;
+    const d1X = sw + px * 5, d1Y = sh * 0.32 + Math.sin(t * 8) * px * 0.8;
+    const d2X = d1X + dw + px * 2, d2Y = sh * 0.28 + Math.sin(t * 8 + 1.5) * px * 0.8;
+    // reins
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(1, px * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(sX + 24 * px, sY + 12.5 * px);
+    ctx.quadraticCurveTo(d1X - px * 2, d1Y + px * 9, d1X + 12 * px, d1Y + 6.5 * px);
+    ctx.moveTo(d1X + 14 * px, d1Y + 5.5 * px);
+    ctx.lineTo(d2X + 12 * px, d2Y + 6.5 * px);
+    ctx.stroke();
+    ctx.drawImage(legs ? sprites.deerA : sprites.deerB, d1X, d1Y, dw, dh);
+    ctx.drawImage(legs ? sprites.leadB : sprites.leadA, d2X, d2Y, dw, dh);
+    const bob = Math.sin(t * 4) * px * 0.5;
+    ctx.drawImage(sprites.sleigh, sX, sY + bob, sw, sh);
+    // rudolph's nose
+    ctx.globalCompositeOperation = 'lighter';
+    const nz = px * (5 + 2 * Math.sin(t * 6));
+    ctx.drawImage(GLOW_RED, d2X + 18.5 * px - nz / 2, d2Y + 3.5 * px - nz / 2, nz, nz);
+    ctx.restore();
+    // sparkle trail from the back of the sleigh
+    if (!far || rng() < 0.4) {
+      const backX = dir > 0 ? xLead + px * 2 : xLead - px * 2;
+      for (let i = 0; i < (far ? 1 : 2); i++) trail.push({ x: backX, y: yBase + sh * (0.75 + rng() * 0.25), vx: -dir * (10 + rng() * 25), vy: 8 + rng() * 18, life: 1, ch: '*.+'[(rng() * 3) | 0], s: far ? 0.7 : 1 });
+    }
+  }
+
+  function drawTrail(dt) {
+    ctx.textBaseline = 'middle';
+    for (let i = trail.length - 1; i >= 0; i--) {
+      const p = trail[i];
+      p.life -= dt * 0.8; p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.life <= 0) { trail.splice(i, 1); continue; }
+      ctx.font = `700 ${L.fs * p.s}px ${MONO}`;
+      ctx.fillStyle = `rgba(255,214,120,${(p.life * 0.9).toFixed(2)})`;
+      ctx.fillText(p.ch, p.x, p.y);
+    }
+  }
+
+  function drawSnow(dt, t) {
+    ctx.font = `${L.fs * 0.9}px ${MONO}`;
+    ctx.textBaseline = 'middle';
+    for (const f of snow) {
+      f.y += f.v * dt; f.x += Math.sin(t * 0.8 + f.d) * 8 * dt;
+      if (f.y > H + 10) Object.assign(f, newFlake(false));
+      if (f.ch) { ctx.fillStyle = 'rgba(235,240,255,0.75)'; ctx.fillText('*', f.x, f.y); }
+      else { ctx.fillStyle = 'rgba(235,240,255,0.8)'; ctx.fillRect(f.x, f.y, f.s, f.s); }
+    }
+  }
+
+  function drawText(t) {
+    if (t < T.text) return 0;
+    const lt = t - T.text;
+    ctx.font = `700 ${L.textCell * 1.45}px ${MONO}`;
+    ctx.textBaseline = 'middle';
+    let n = 0;
+    for (const p of textParts) {
+      const k = ease((lt - p.delay) / 1.6);
+      if (k <= 0) continue;
+      const x = p.sx + (p.tx - p.sx) * k, y = p.sy + (p.ty - p.sy) * k;
+      let b = 0.8 + 0.2 * Math.sin(t * 3 + p.ph);
+      if (p.sparkle) b = 0.7 + 0.5 * Math.max(0, Math.sin(t * 4 + p.ph));
+      const [r, g, bl] = p.col;
+      ctx.fillStyle = `rgba(${Math.min(255, r * b) | 0},${Math.min(255, g * b) | 0},${Math.min(255, bl * b) | 0},${(0.35 + 0.65 * k).toFixed(2)})`;
+      ctx.fillText(p.sparkle && k >= 1 ? '*' : p.ch, x, y);
+      n++;
+    }
+    // soft glow under the heart
+    return n;
+  }
+
+  function drawPanel(t, stats) {
+    const a = 1 - clamp((t - T.panelFade) / 1.5);
+    const top = H - L.panelH;
+    const fs = L.codeFs;
+    ctx.textBaseline = 'middle';
+    // HUD above the panel (stays a touch longer)
+    const hudA = 1 - clamp((t - T.panelFade - 0.5) / 1.5);
+    if (hudA > 0) {
+      ctx.globalAlpha = hudA * 0.85;
+      ctx.font = `${fs}px ${MONO}`;
+      ctx.fillStyle = '#9aa6c2';
+      const lh = fs * 1.35, hy = top - lh * 2.6;
+      ctx.fillText('@bearcat · 2026', 14, hy);
+      ctx.fillText(`rotation ${((stats.rot * 180 / Math.PI) % 360).toFixed(2)}°`, 14, hy + lh);
+      ctx.fillText(`letters ${stats.count.toLocaleString('en-US')}`, 14, hy + lh * 2);
+      const lightsOn = Math.round(lights.length * clamp((t - T.lights) / 4.5));
+      ctx.fillText(`lights ${lightsOn}`, W * 0.52, hy + lh);
+      ctx.globalAlpha = 1;
+    }
+    if (a <= 0) return;
+    ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(6,9,18,0.92)';
+    ctx.fillRect(0, top, W, H - top);
+    ctx.fillStyle = 'rgba(140,160,200,0.18)';
+    ctx.fillRect(0, top, W, 1);
+    // header
+    ctx.font = `700 ${fs}px ${MONO}`;
+    ctx.fillStyle = '#f0d36a'; ctx.fillText('js', 14, top + fs * 1.1);
+    ctx.font = `${fs}px ${MONO}`;
+    ctx.fillStyle = '#c9d1e0'; ctx.fillText('tree.js', 14 + fs * 2.2, top + fs * 1.1);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#7d89a6';
+    ctx.fillText('typing · 30 fps', W - 14, top + fs * 1.1);
+    ctx.textAlign = 'left';
+    // typed code
+    const typed = Math.floor(clamp((t - 0.3) / (T.panelFade - 0.8)) * codeLen);
+    let remaining = typed, curLine = 0, curCol = 0;
+    for (let i = 0; i < CODE.length; i++) {
+      if (remaining <= CODE[i].length) { curLine = i; curCol = remaining; break; }
+      remaining -= CODE[i].length + 1;
+      curLine = i; curCol = CODE[i].length;
+    }
+    const lh = fs * 1.45;
+    const visible = Math.max(3, Math.floor((L.panelH - fs * 2.4) / lh));
+    const first = Math.max(0, curLine - visible + 2);
+    const x0 = 14 + fs * 2.8;
+    for (let k = 0; k < visible; k++) {
+      const li = first + k;
+      if (li >= CODE.length) break;
+      const y = top + fs * 2.6 + k * lh;
+      if (li === curLine) {
+        ctx.fillStyle = 'rgba(255,90,110,0.12)'; ctx.fillRect(0, y - lh / 2, W, lh);
+        ctx.fillStyle = '#ff5a6e'; ctx.fillRect(0, y - lh / 2, 3, lh);
+      }
+      ctx.fillStyle = li === curLine ? '#e7ebf5' : '#4b5570';
+      ctx.textAlign = 'right'; ctx.fillText(String(li + 1), 14 + fs * 1.8, y); ctx.textAlign = 'left';
+      if (li > curLine) continue;
+      const limit = li < curLine ? Infinity : curCol;
+      let x = x0, used = 0;
+      for (const tok of codeTokens[li]) {
+        if (used >= limit) break;
+        const txt = tok.text.slice(0, Math.max(0, limit - used));
+        ctx.fillStyle = tok.color; ctx.fillText(txt, x, y);
+        x += ctx.measureText(txt).width; used += tok.text.length;
+      }
+      if (li === curLine && Math.floor(t * 2.5) % 2 === 0) { ctx.fillStyle = '#ff5a6e'; ctx.fillRect(x + 1, y - fs * 0.55, Math.max(2, fs * 0.5), fs * 1.1); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawClock(t) {
+    if (t > T.text + 1) return;
+    ctx.font = `${L.codeFs * 0.95}px ${MONO}`;
+    ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillStyle = 'rgba(255,100,110,0.8)';
+    ctx.fillText(`t ${t.toFixed(2)}s`, W - 14, 14);
+    ctx.textAlign = 'left';
+  }
+
+  function drawHint(t) {
+    const a = clamp((t - T.hint) / 1.5) * (0.35 + 0.15 * Math.sin(t * 2));
+    if (a <= 0) return;
+    ctx.globalAlpha = a;
+    ctx.font = `${L.codeFs}px ${MONO}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillStyle = '#9aa6c2';
+    ctx.fillText("tap to play again", W / 2, H - 8);
+    ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+  }
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    let t = (now - start) / 1000;
+    if (reduce) t = Math.max(t, 33);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawBackground(t);
+    drawSleigh(t, dt, 2);         // far pass flies behind the tree
+    drawFloor();
+    const stats = drawTree(t);
+    drawGifts(t);
+    drawStar(t);
+    drawSleigh(t, dt, 1);         // near pass flies in front
+    drawTrail(dt);
+    drawSnow(reduce ? dt * 0.3 : dt, t);
+    drawText(t);
+    drawPanel(t, stats);
+    drawClock(t);
+    drawHint(t);
+    requestAnimationFrame(frame);
+  }
+
+  canvas.addEventListener('click', () => {
+    const t = (performance.now() - start) / 1000;
+    if (t > T.text + 2) { start = performance.now(); trail = []; }
+  });
+  window.addEventListener('resize', layout);
+
+  layout();
+  Promise.race([
+    Promise.all([document.fonts.load(`600 40px "Fredoka"`), document.fonts.load(`400 12px "JetBrains Mono"`), document.fonts.load(`700 12px "JetBrains Mono"`)]),
+    new Promise(r => setTimeout(r, 2500))
+  ]).catch(() => {}).then(() => { fontsReady = true; buildText(); start = performance.now(); last = start; requestAnimationFrame(frame); });
+})();
+</script>
+</body>
+</html>
