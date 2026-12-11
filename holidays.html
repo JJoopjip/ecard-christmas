@@ -31,12 +31,19 @@
 
   // ---------- timeline (seconds) ----------
   const T = {
-    build0: 1.5, build1: 12.5,
-    garland: 8.5, ornaments: 10.5, lights: 11.5,
-    star: 14.5, gifts: 15.5,
-    sleigh1: [17.5, 24.5], sleigh2: [24, 30.5],
-    panelFade: 26.5, text: 27.5, hint: 34
+    build0: 0.5, build1: 6.5,
+    garland: 4.5, ornaments: 5.5, lights: 6,
+    star: 7.5, gifts: 8.2,
+    sleigh1: [3.5, 10], sleigh2: [9, 15.5],   // pass 1 starts about halfway through the build, pass 2 is the last lap after the tree is done
+    panelFade: 10.5, text: 11.5, hint: 16
   };
+  const LOOP0 = 17.5, PERIOD = 8;  // after the intro Santa keeps flying so the present tap stays available
+  function sleighRange(t, pass) {
+    if (t < LOOP0) return pass === 1 ? T.sleigh1 : T.sleigh2;
+    const k = Math.floor((t - LOOP0) / PERIOD), t0 = LOOP0 + k * PERIOD;
+    return (k % 2 === 0) === (pass === 1) ? [t0, t0 + 7] : null;
+  }
+  let didPresent = false, didSparkle = false;
 
   // ---------- tree geometry (unit space: y 0..1, radius ~0.42) ----------
   const FOLIAGE = '%%%%###**+=';
@@ -213,7 +220,7 @@ requestAnimationFrame(loop);`.split('\n');
   const E = 659.25, G = 783.99, C = 523.25, D = 587.33, F = 698.46;
   const MEL = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],
                [F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[E,1],[D,1],[D,1],[E,1],[D,2],[G,2],[0,2]];
-  const SPB = 0.38;
+  const SPB = 0.24;
   function tone(f, t, dur, vol, type) {
     if (!actx || !f) return;
     const o = actx.createOscillator(), g = actx.createGain();
@@ -524,7 +531,9 @@ requestAnimationFrame(loop);`.split('\n');
   }
 
   function drawSleigh(t, dt, pass) {
-    const [t0, t1] = pass === 1 ? T.sleigh1 : T.sleigh2;
+    const range = sleighRange(t, pass);
+    if (!range) return;
+    const [t0, t1] = range;
     if (t < t0 || t > t1) return;
     const u = (t - t0) / (t1 - t0);
     const far = pass === 2;
@@ -721,13 +730,26 @@ requestAnimationFrame(loop);`.split('\n');
   }
 
   function drawHint(t) {
-    const a = clamp((t - T.hint) / 1.5) * (0.35 + 0.15 * Math.sin(t * 2));
-    if (a <= 0) return;
-    ctx.globalAlpha = a;
-    ctx.font = `${L.codeFs}px ${MONO}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.fillStyle = '#9aa6c2';
-    ctx.fillText("tap the tree for sparkles · tap here to replay", W / 2, H - 8);
+    ctx.font = `700 ${L.codeFs}px ${MONO}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    // tap hints: visible as soon as Santa appears, quieter once the viewer has tried each one
+    const a0 = clamp((t - T.sleigh1[0]) / 1.2);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+    const lines = [
+      [didPresent, 'tap Santa for a present', '255,214,120'],
+      [didSparkle, 'tap the tree or sky for sparkles', '170,220,255'],
+    ];
+    lines.forEach(([done, txt, col], i) => {
+      ctx.globalAlpha = a0 * (done ? 0.28 : 0.7 + 0.3 * pulse);
+      ctx.fillStyle = `rgb(${col})`;
+      ctx.fillText((done ? '✓ ' : '') + txt, W / 2, 14 + L.codeFs * 1.7 + i * L.codeFs * 1.5);
+    });
+    const ar = clamp((t - T.hint) / 1.5) * (0.3 + 0.12 * Math.sin(t * 2));
+    if (ar > 0) {
+      ctx.font = `${L.codeFs}px ${MONO}`; ctx.textBaseline = 'bottom';
+      ctx.globalAlpha = ar; ctx.fillStyle = '#9aa6c2';
+      ctx.fillText('tap down here to replay', W / 2, H - 8);
+    }
     ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
 
@@ -776,10 +798,9 @@ requestAnimationFrame(loop);`.split('\n');
     if (!audioAsked) { audioAsked = true; setMusic(true); }
     ensureAudio();
     const hit = sleighHits.find(h => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1);
-    if (hit) { dropGift(x, y); return; }
-    const onTree = Math.abs(x - L.cx) < L.treeH * 0.45 && y > L.baseY - L.treeH * 1.08 && y < L.baseY + L.ch;
-    if (onTree && t > T.build1) { burst(x, y); return; }
-    if (t > T.text + 2 && y > L.baseY) { start = performance.now(); trail = []; drops = []; }
+    if (hit) { dropGift(x, y); didPresent = true; return; }
+    if (t > T.star && y < L.baseY + L.ch) { burst(x, y); didSparkle = true; return; }
+    if (t > T.text + 2 && y > L.baseY) { start = performance.now(); trail = []; drops = []; didPresent = didSparkle = false; }
   });
   window.addEventListener('resize', layout);
 
