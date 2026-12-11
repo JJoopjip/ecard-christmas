@@ -34,16 +34,16 @@
     build0: 0.5, build1: 6.5,
     garland: 4.5, ornaments: 5.5, lights: 6,
     star: 7.5, gifts: 8.2,
-    sleigh1: [3.5, 10], sleigh2: [9, 15.5],   // pass 1 starts about halfway through the build, pass 2 is the last lap after the tree is done
+    sleigh1: [0.5, 6.5], sleigh2: [8, 14.5],   // pass 1 is over the tree while only the bare tree is half grown (before any decoration), pass 2 is the last lap after the tree is done
     panelFade: 10.5, text: 11.5, hint: 16
   };
-  const LOOP0 = 17.5, PERIOD = 8;  // after the intro Santa keeps flying so the present tap stays available
+  const LOOP0 = 16.5, PERIOD = 8;  // after the intro Santa keeps flying so the present tap stays available
   function sleighRange(t, pass) {
     if (t < LOOP0) return pass === 1 ? T.sleigh1 : T.sleigh2;
     const k = Math.floor((t - LOOP0) / PERIOD), t0 = LOOP0 + k * PERIOD;
     return (k % 2 === 0) === (pass === 1) ? [t0, t0 + 7] : null;
   }
-  let didPresent = false, didSparkle = false;
+  let didPresent = false, didSparkle = false, hintP = 0, hintS = 0;
 
   // ---------- tree geometry (unit space: y 0..1, radius ~0.42) ----------
   const FOLIAGE = '%%%%###**+=';
@@ -663,7 +663,6 @@ requestAnimationFrame(loop);`.split('\n');
       ctx.font = `${fs}px ${MONO}`;
       ctx.fillStyle = '#9aa6c2';
       const lh = fs * 1.35, hy = top - lh * 2.6;
-      ctx.fillText('@bearcat · 2026', 14, hy);
       ctx.fillText(`rotation ${((stats.rot * 180 / Math.PI) % 360).toFixed(2)}°`, 14, hy + lh);
       ctx.fillText(`letters ${stats.count.toLocaleString('en-US')}`, 14, hy + lh * 2);
       const lightsOn = Math.round(lights.length * clamp((t - T.lights) / 4.5));
@@ -732,17 +731,17 @@ requestAnimationFrame(loop);`.split('\n');
   function drawHint(t) {
     ctx.font = `700 ${L.codeFs}px ${MONO}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    // tap hints: visible as soon as Santa appears, quieter once the viewer has tried each one
-    const a0 = clamp((t - T.sleigh1[0]) / 1.2);
-    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+    // tap hints: each shows only while its action is possible (Santa on screen / tree finished) and until the viewer has tried it
     const lines = [
-      [didPresent, 'tap Santa for a present', '255,214,120'],
-      [didSparkle, 'tap the tree or sky for sparkles', '170,220,255'],
+      [hintP, 'tap Santa for a present', '255,214,120'],
+      [hintS, 'tap the tree or sky for sparkles', '170,220,255'],
     ];
-    lines.forEach(([done, txt, col], i) => {
-      ctx.globalAlpha = a0 * (done ? 0.28 : 0.7 + 0.3 * pulse);
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+    lines.forEach(([k, txt, col], i) => {
+      if (k < 0.02) return;
+      ctx.globalAlpha = k * (0.7 + 0.3 * pulse);
       ctx.fillStyle = `rgb(${col})`;
-      ctx.fillText((done ? '✓ ' : '') + txt, W / 2, 14 + L.codeFs * 1.7 + i * L.codeFs * 1.5);
+      ctx.fillText(txt, W / 2, 14 + L.codeFs * 1.7 + i * L.codeFs * 1.5);
     });
     const ar = clamp((t - T.hint) / 1.5) * (0.3 + 0.12 * Math.sin(t * 2));
     if (ar > 0) {
@@ -785,6 +784,8 @@ requestAnimationFrame(loop);`.split('\n');
     drawText(t);
     drawPanel(t, stats);
     drawClock(t);
+    hintP += ((sleighHits.length && !didPresent ? 1 : 0) - hintP) * Math.min(1, dt * 5);
+    hintS += ((t > T.star + 0.5 && !didSparkle ? 1 : 0) - hintS) * Math.min(1, dt * 5);
     drawHint(t);
     drawMusicLabel(t);
     requestAnimationFrame(frame);
