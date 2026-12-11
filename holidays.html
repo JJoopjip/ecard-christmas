@@ -34,14 +34,14 @@
     build0: 0.5, build1: 6.5,
     garland: 5.5, ornaments: 6.3, lights: 6.8,
     star: 8, gifts: 8.6,
-    sleigh1: [0.2, 9.2], sleigh2: [9.5, 17.5],   // pass 1 is over the tree while only the bare tree is half grown (before any decoration), pass 2 is the last lap after the tree is done
-    panelFade: 11, text: 12, hint: 19
+    sleigh1: [0.2, 15], sleigh2: [15, 28],   // pass 1 is over the tree while only the bare tree is half grown (before any decoration), pass 2 is the last lap after the tree is done
+    panelFade: 11, text: 12, hint: 29
   };
-  const LOOP0 = 19, PERIOD = 10;  // after the intro Santa keeps flying so the present tap stays available
+  const LOOP0 = 29, PERIOD = 15;  // after the intro Santa keeps flying so the present tap stays available
   function sleighRange(t, pass) {
     if (t < LOOP0) return pass === 1 ? T.sleigh1 : T.sleigh2;
     const k = Math.floor((t - LOOP0) / PERIOD), t0 = LOOP0 + k * PERIOD;
-    return (k % 2 === 0) === (pass === 1) ? [t0, t0 + 9] : null;
+    return (k % 2 === 0) === (pass === 1) ? [t0, t0 + 14] : null;
   }
   let didPresent = false, didSparkle = false, hintP = 0, hintS = 0;
 
