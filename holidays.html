@@ -272,7 +272,6 @@ requestAnimationFrame(loop);`.split('\n');
     flash = 1; chime();
   }
   function dropGift(x, y) {
-    if (drops.length > 14) return;
     const cols = [[70,105,220],[214,40,44],[242,193,78],[90,190,120]];
     drops.push({ x, y, vy: 0, col: cols[(rng() * cols.length) | 0], landed: -1 });
     pop();
@@ -604,9 +603,7 @@ requestAnimationFrame(loop);`.split('\n');
         d.vy += 900 * dt; d.y += d.vy * dt;
         if (d.y >= ground) { d.y = ground; d.landed = t; }
       }
-      const age = d.landed < 0 ? 0 : t - d.landed;
-      if (age > 6) { drops.splice(i, 1); continue; }
-      const a = 1 - clamp((age - 4) / 2);
+      const a = 1;
       const [r, g, b] = d.col;
       for (let j = 0; j < 2; j++) for (let k = 0; k < 3; k++) {
         const rib = k === 1 || j === 1;
