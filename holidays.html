@@ -781,8 +781,8 @@ requestAnimationFrame(loop);`.split('\n');
     drawText(t);
     drawPanel(t, stats);
     drawClock(t);
-    hintP += ((sleighHits.length && !didPresent ? 1 : 0) - hintP) * Math.min(1, dt * 5);
-    hintS += ((t > T.star + 0.5 && !didSparkle ? 1 : 0) - hintS) * Math.min(1, dt * 5);
+    hintP += ((t > 0.6 && !didPresent ? 1 : 0) - hintP) * Math.min(1, dt * 5);
+    hintS += ((t > 0.6 && !didSparkle ? 1 : 0) - hintS) * Math.min(1, dt * 5);
     drawHint(t);
     drawMusicLabel(t);
     requestAnimationFrame(frame);
@@ -797,7 +797,7 @@ requestAnimationFrame(loop);`.split('\n');
     ensureAudio();
     const hit = sleighHits.find(h => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1);
     if (hit) { dropGift(x, y); didPresent = true; return; }
-    if (t > T.star && y < L.baseY + L.ch) { burst(x, y); didSparkle = true; return; }
+    if (t > 0.6 && y < L.baseY + L.ch) { burst(x, y); didSparkle = true; return; }
     if (t > T.text + 2 && y > L.baseY) { start = performance.now(); trail = []; drops = []; didPresent = didSparkle = false; }
   });
   window.addEventListener('resize', layout);
