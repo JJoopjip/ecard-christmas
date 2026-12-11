@@ -32,16 +32,16 @@
   // ---------- timeline (seconds) ----------
   const T = {
     build0: 0.5, build1: 6.5,
-    garland: 4.5, ornaments: 5.5, lights: 6,
-    star: 7.5, gifts: 8.2,
-    sleigh1: [0.3, 7.3], sleigh2: [8, 14.5],   // pass 1 is over the tree while only the bare tree is half grown (before any decoration), pass 2 is the last lap after the tree is done
-    panelFade: 10.5, text: 11.5, hint: 16
+    garland: 5.5, ornaments: 6.3, lights: 6.8,
+    star: 8, gifts: 8.6,
+    sleigh1: [0.2, 9.2], sleigh2: [9.5, 17.5],   // pass 1 is over the tree while only the bare tree is half grown (before any decoration), pass 2 is the last lap after the tree is done
+    panelFade: 11, text: 12, hint: 19
   };
-  const LOOP0 = 16.5, PERIOD = 8;  // after the intro Santa keeps flying so the present tap stays available
+  const LOOP0 = 19, PERIOD = 10;  // after the intro Santa keeps flying so the present tap stays available
   function sleighRange(t, pass) {
     if (t < LOOP0) return pass === 1 ? T.sleigh1 : T.sleigh2;
     const k = Math.floor((t - LOOP0) / PERIOD), t0 = LOOP0 + k * PERIOD;
-    return (k % 2 === 0) === (pass === 1) ? [t0, t0 + 7] : null;
+    return (k % 2 === 0) === (pass === 1) ? [t0, t0 + 9] : null;
   }
   let didPresent = false, didSparkle = false, hintP = 0, hintS = 0;
 
@@ -295,7 +295,7 @@ requestAnimationFrame(loop);`.split('\n');
     L.cols = Math.ceil(W / L.cw) + 1; L.rows = Math.ceil(H / L.ch) + 1;
     L.zbuf = new Float32Array(L.cols * L.rows);
     L.cell = new Array(L.cols * L.rows);
-    const px = Math.max(2, Math.round(Math.min(W * 0.85, L.treeH * 0.85, 640) / 84));
+    const px = Math.max(2, Math.round(Math.min(W * 0.85, L.treeH * 0.85, 640) / 68));
     L.px = px;
     sprites = {
       sleigh: renderSprite(sleighGrid, px, false),
