@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Merry Christmas 2027 from your Bearcat</title>
+<title>Merry Christmas and Happy New Year 2027</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="An animated tree made of letters, a raccoon Santa flying a sleigh, and the message Merry Christmas 2027 from your Bearcat"></canvas>
+<canvas id="c" aria-label="An animated tree made of letters, Rourou the raccoon flying a Santa sleigh, a pixel-art pink bearcat waving beside the tree, Santa Rourou landing his present-filled sleigh beside her and handing her a present, and the message Merry Christmas and Happy New Year 2027"></canvas>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -31,12 +31,16 @@
 
   // ---------- timeline (seconds) ----------
   const T = {
-    build0: 1.5, build1: 12.5,
-    garland: 8.5, ornaments: 10.5, lights: 11.5,
-    star: 14.5, gifts: 15.5,
-    sleigh1: [17.5, 24.5], sleigh2: [24, 30.5],
-    panelFade: 26.5, text: 27.5, hint: 34
+    build0: 0.5, build1: 6.5,
+    garland: 5.5, ornaments: 6.3, lights: 6.8,
+    star: 8, gifts: 8.6,
+    sleigh1: [0.2, 15], sleigh2: [15, 28],   // pass 1 is over the tree while only the bare tree is half grown (before any decoration), pass 2 is the last lap after the tree is done
+    panelFade: 11, text: 12, hint: 29
   };
+  function sleighRange(t, pass) {
+    return pass === 1 ? T.sleigh1 : pass === 2 ? null : [LAND[0], 1e9];   // one flight left to right, then it lands from the right
+  }
+  let didPresent = false, didSparkle = false, hintP = 0, hintS = 0;
 
   // ---------- tree geometry (unit space: y 0..1, radius ~0.42) ----------
   const FOLIAGE = '%%%%###**+=';
@@ -132,8 +136,7 @@ function draw(t) {
 const santa = new Sleigh({ driver: 'raccoon', hat: true });
 santa.reins(rudolph, dasher);
 santa.fly({ from: 'left', to: 'right', bob: 0.6 });
-message.write('Merry Christmas 2027');
-message.write('from your Bearcat!', heart);
+message.write('Merry Christmas and Happy New Year 2027');
 requestAnimationFrame(loop);`.split('\n');
   function tokenize(line) {
     const out = []; // {text, color}
@@ -156,20 +159,18 @@ requestAnimationFrame(loop);`.split('\n');
   const codeLen = CODE.reduce((s, l) => s + l.length + 1, 0);
 
   // ---------- pixel sprites ----------
-  const PAL = { K:'#1a1618', G:'#70707a', g:'#b4b4bc', D:'#46464f', W:'#f5f2eb', R:'#d6282c', r:'#8c1418', Y:'#f2c14e', B:'#7a4b2a', b:'#a8743f', N:'#ff3c3c', A:'#d6b478' };
+  const PAL = { U:'#4a6fdc', E:'#3fae5a', P:'#ff7fb0', K:'#1a1618', G:'#70707a', g:'#b4b4bc', D:'#46464f', W:'#f5f2eb', R:'#d6282c', r:'#8c1418', Y:'#f2c14e', B:'#7a4b2a', b:'#a8743f', N:'#ff3c3c', A:'#d6b478' };
   function makeGrid(w, h) { return Array.from({ length: h }, () => Array(w).fill('.')); }
   function stamp(g, rows, ox, oy) { rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') g[oy + j][ox + i] = c; })); }
   const sleighGrid = (() => {
     const g = makeGrid(36, 22);
-    stamp(g, ['....gK', '...gKg', '..KgK.', '.gKg..', 'KgK...'], 1, 7);           // ringed tail
-    stamp(g, ['WW...........', 'WWRRR........', 'GD.RRRRRR..DG', 'GD.RRRRRRR.DG',
-              'DKWWWWWWWWWKD', 'GGGGGGGGGGGGG', 'GWWGGGGGGGWWG', 'KKKKKGGGKKKKK',
-              'KKWKKKGKKKWKK', 'GKKKWWWWWKKKG', '..WWWWKWWWW..', '...WWWWWWW...'], 9, 0); // raccoon head + Santa hat
-    stamp(g, ['..RRRRWRRRRR.KK', '..RRRRWRRRRRRKK'], 9, 12);                      // red suit, paws on the reins
     stamp(g, ['RRY.........................YY..', 'RRRY.......................YRRY.',
               'RRRRYYYYYYYYYYYYYYYYYYYYYYYRRRR.', 'RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR..',
               '.RRRRRRRRRRYYYRRRRRRRRRRRRRRR...', '..rrrrrrrrrrrrrrrrrrrrrrrrrr..Y.',
               '....Y......Y.........Y.....Y..Y.', '..YYYYYYYYYYYYYYYYYYYYYYYYYYYYY.'], 3, 13);   // sleigh
+    stamp(g, ['.YYY.', 'UUYUU', 'UUYUU', 'YYYYY', 'UUYUU'], 5, 10);                         // presents piled in the back
+    stamp(g, ['EEEYEEE', 'EEEYEEE', 'YYYYYYY', 'EEEYEEE'], 22, 11);
+    stamp(g, ['..Y.', 'PPYP', 'YYYY', 'PPYP'], 24, 7);                                     // ... and in the front
     return g;
   })();
   const DEER_TOP = ['............A.A.A.', '.............AAA..', '..............BBB.', '..............BKbbN',
@@ -215,7 +216,7 @@ requestAnimationFrame(loop);`.split('\n');
   const E = 659.25, G = 783.99, C = 523.25, D = 587.33, F = 698.46;
   const MEL = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],
                [F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[E,1],[D,1],[D,1],[E,1],[D,2],[G,2],[0,2]];
-  const SPB = 0.38;
+  const SPB = 0.24;
   function tone(f, t, dur, vol, type) {
     if (!actx || !f) return;
     const o = actx.createOscillator(), g = actx.createGain();
@@ -267,7 +268,6 @@ requestAnimationFrame(loop);`.split('\n');
     flash = 1; chime();
   }
   function dropGift(x, y) {
-    if (drops.length > 14) return;
     const cols = [[70,105,220],[214,40,44],[242,193,78],[90,190,120]];
     drops.push({ x, y, vy: 0, col: cols[(rng() * cols.length) | 0], landed: -1 });
     pop();
@@ -290,7 +290,7 @@ requestAnimationFrame(loop);`.split('\n');
     L.cols = Math.ceil(W / L.cw) + 1; L.rows = Math.ceil(H / L.ch) + 1;
     L.zbuf = new Float32Array(L.cols * L.rows);
     L.cell = new Array(L.cols * L.rows);
-    const px = Math.max(2, Math.round(Math.min(W * 0.85, L.treeH * 0.85, 640) / 84));
+    const px = Math.max(2, Math.round(Math.min(W * 0.85, L.treeH * 0.85, 640) / 68));
     L.px = px;
     sprites = {
       sleigh: renderSprite(sleighGrid, px, false),
@@ -314,56 +314,69 @@ requestAnimationFrame(loop);`.split('\n');
     o.font = `600 ${size1}px ${ROUND}`;
     const w1 = o.measureText('Merry Christmas').width;
     if (w1 > maxW * 0.97) size1 *= maxW * 0.97 / w1;
-    size1 = Math.min(size1, (H - L.baseY - L.ch * 1.5 - 40) / 3.2);
-    const line3 = 'from your Bearcat! ';
-    let size3 = size1 * 0.64;
+    size1 = Math.min(size1, (H - L.baseY - L.ch * 1.5 - 24) / 3.4);
+    const line2 = 'and Happy New Year 2027';
+    let size2 = size1 * 0.9;
+    o.font = `600 ${size2}px ${ROUND}`;
+    const w2 = o.measureText(line2).width;
+    if (w2 > maxW * 0.97) size2 *= maxW * 0.97 / w2;
+    let size3 = size1 * 0.66;
+    const sig = 'from your Bearcat ';
     o.font = `600 ${size3}px ${ROUND}`;
-    let w3 = o.measureText(line3).width + size3;
-    if (w3 > maxW * 0.97) { size3 *= maxW * 0.97 / w3; }
-    const lh1 = size1 * 1.02;
-    off.width = Math.ceil(maxW); off.height = Math.ceil(lh1 * 2 + size3 * 1.6);
+    { const ws = o.measureText(sig).width + size3; if (ws > maxW * 0.97) size3 *= maxW * 0.97 / ws; }
+    const y1 = size1 * 0.9, y2 = y1 + size2 * 1.12, y3 = y2 + size3 * 1.35;
+    off.width = Math.ceil(maxW); off.height = Math.ceil(y3 + size3 * 0.3);
     o.textBaseline = 'alphabetic'; o.textAlign = 'center';
     o.font = `600 ${size1}px ${ROUND}`;
-    o.fillStyle = '#ffffff';
-    o.fillText('Merry Christmas', off.width / 2, size1 * 0.9);
-    o.fillText('2027', off.width / 2, size1 * 0.9 + lh1);
+    o.fillStyle = '#ff5a5f';
+    o.fillText('Merry Christmas', off.width / 2, y1);
+    o.font = `600 ${size2}px ${ROUND}`;
+    o.fillStyle = '#6fe08a';
+    o.fillText(line2, off.width / 2, y2);
     o.font = `600 ${size3}px ${ROUND}`;
-    w3 = o.measureText(line3).width;
-    const heartS = size3 * 0.95;
-    const x3 = off.width / 2 - (w3 + heartS) / 2;
-    const y3 = size1 * 0.9 + lh1 + size3 * 1.35;
-    o.textAlign = 'left'; o.fillStyle = '#ff5fb0';
-    o.fillText(line3, x3, y3);
+    o.font = `600 ${size3}px ${ROUND}`;
+    o.fillStyle = '#ff96b2';
+    const ws = o.measureText(sig).width, heartS = size3 * 0.95;
+    const x3 = off.width / 2 - (ws + heartS) / 2;
+    o.textAlign = 'left';
+    o.fillText(sig, x3, y3);
     // heart drawn as a path so every device shows the same red heart
-    const hx = x3 + w3 + heartS / 2, hy = y3 - heartS * 0.4, hs = heartS / 2;
+    const hx = x3 + ws + heartS / 2, hy = y3 - heartS * 0.4, hs = heartS / 2;
     o.fillStyle = '#ff0000';
     o.beginPath();
     o.moveTo(hx, hy + hs * 0.9);
     o.bezierCurveTo(hx - hs * 1.25, hy + hs * 0.05, hx - hs * 0.95, hy - hs * 0.95, hx, hy - hs * 0.35);
     o.bezierCurveTo(hx + hs * 0.95, hy - hs * 0.95, hx + hs * 1.25, hy + hs * 0.05, hx, hy + hs * 0.9);
     o.fill();
+    o.textAlign = 'center';
+
     const data = o.getImageData(0, 0, off.width, off.height).data;
-    const cell = Math.max(2.6, size3 / 9);
+    const cell = Math.max(3, size2 / 15);   // one square pixel of the pixel font
     const ox = (W - off.width) / 2;
     const below = H - L.baseY - L.ch * 1.5;
     const oy = L.baseY + L.ch * 1.5 + Math.max(0, (below - off.height) / 2);
     textParts = [];
-    for (let y = 0; y < off.height; y += cell * 1.15) {
-      for (let x = 0; x < off.width; x += cell * 0.8) {
-        const i = ((y | 0) * off.width + (x | 0)) * 4;
-        if (data[i + 3] < 120) continue;
+    for (let y = 0; y < off.height; y += cell) {
+      for (let x = 0; x < off.width; x += cell) {
+        const i = (((y + cell / 2) | 0) * off.width + ((x + cell / 2) | 0)) * 4;
+        if (data[i + 3] < 128) continue;
         const r = data[i], g = data[i + 1], b = data[i + 2];
-        let col, chars;
-        if (r > 200 && g < 80) { col = [255, 70, 85]; chars = '@@%#'; }
-        else if (g < 150 && b > 120) { col = [255, 105, 185]; chars = '@%#*&'; }
-        else { col = [238, 242, 255]; chars = '#%@*&'; }
+        let col;
+        if (g > 190 && r < 190) col = [111, 224, 138];                 // line 2: green
+        else if (g < 130 && b < 130) col = [255, 90, 95];              // line 1: red
+        else col = [255, 150, 178];                                    // signature: pink
         textParts.push({
-          tx: ox + x, ty: oy + y, col, ch: chars[(rng() * chars.length) | 0],
+          tx: ox + x + cell / 2, ty: oy + y + cell / 2, col,
           sx: L.cx + (rng() - 0.5) * L.treeH * 0.8, sy: L.baseY - rng() * L.treeH,
-          delay: (x / off.width) * 1.4 + (y / off.height) * 0.8 + rng() * 0.4, ph: rng() * 6.28, sparkle: rng() < 0.06
+          delay: (x / off.width) * 1.4 + (y / off.height) * 0.8 + rng() * 0.4, ph: rng() * 6.28, sparkle: rng() < 0.05
         });
       }
     }
+    L.lines = [
+      { t: 'Merry Christmas', size: size1, y: oy + y1, col: '#ff5a5f' },
+      { t: line2, size: size2, y: oy + y2, col: '#6fe08a' },
+      { t: sig, size: size3, y: oy + y3, col: '#ff9fb8', heart: true },
+    ];
     L.textCell = cell;
     L.textBottom = oy + off.height;
   }
@@ -539,23 +552,94 @@ requestAnimationFrame(loop);`.split('\n');
     }
   }
 
+
+  // ---------- Mianmian, the pink bearcat, waving beside the tree ----------
+  const BEAR = new Image();
+  BEAR.src = 'data:image/png;base64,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';
+  function drawBear(t) {
+    if (!BEAR.complete || !BEAR.naturalWidth) return;
+    const k = easeBack((t - T.gifts - 0.9) / 0.8);
+    if (k <= 0) return;
+    const bs = bearSpot();
+    const bh = bs.bh * k, bw = bs.bw * k;
+    const hop = t > GIVE[1] && t < GIVE[1] + 0.7 ? Math.sin((t - GIVE[1]) / 0.7 * Math.PI) * bs.bh * 0.06 : 0;   // a happy hop when the present arrives
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(BEAR, bs.x - bw / 2, bs.ground - bh - hop, bw, bh);
+    ctx.restore();
+  }
+
+  // ---------- Rourou in his Santa suit drives the sleigh ----------
+  const SANTA = new Image();
+  SANTA.src = 'data:image/png;base64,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';
+  const LAND = [15, 19.5], HOP = [19.8, 20.8], GIVE = [21.2, 22.7];   // sleigh lands, Rourou hops out and hands Mianmian the present
+  const LAND_SCALE = 0.34;
+  const charCell = () => Math.max(2, Math.floor(Math.min(L.treeH * 0.34, W * 0.3, 260) / 56));   // one pixel of the two characters
+  function bearSpot() {
+    const cell = charCell(), bw = BEAR.naturalWidth * cell, bh = BEAR.naturalHeight * cell;
+    return { cell, bw, bh, x: Math.min(L.cx + L.treeH * 0.6, W - bw / 2 - 6), ground: L.baseY + L.ch * 1.3 };
+  }
+  function rouSpot() {
+    const bs = bearSpot(), rw = SANTA.naturalWidth * bs.cell, rh = SANTA.naturalHeight * bs.cell;
+    return { rw, rh, x: bs.x - bs.bw * 0.5 - rw * 0.42, ground: bs.ground };
+  }
+  function landedPose() {
+    const r = rouSpot(), px = L.px * LAND_SCALE;
+    return { x: r.x - r.rw * 0.5 - px * 2, y: r.ground - sprites.sleigh.height * LAND_SCALE, px };
+  }
+  function drawGiftBox(x, y, sz, tilt) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt || 0);
+    ctx.fillStyle = '#d6282c'; ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+    ctx.fillStyle = '#f2c14e'; ctx.fillRect(-sz * 0.09, -sz / 2, sz * 0.18, sz); ctx.fillRect(-sz / 2, -sz * 0.09, sz, sz * 0.18);
+    ctx.fillRect(-sz * 0.3, -sz * 0.72, sz * 0.28, sz * 0.22); ctx.fillRect(sz * 0.02, -sz * 0.72, sz * 0.28, sz * 0.22);
+    ctx.restore();
+  }
+  function drawHandover(t) {
+    if (t < HOP[0] || !BEAR.naturalWidth || !SANTA.naturalWidth) return;
+    const bs = bearSpot(), r = rouSpot(), p = landedPose();
+    const seatX = p.x - 16 * p.px, seatY = p.y + 4 * p.px, h0 = 19 * p.px;
+    const e = Math.min(1, (t - HOP[0]) / (HOP[1] - HOP[0])), ee = e * e * (3 - 2 * e);
+    const h = h0 + (r.rh - h0) * ee, w = h * r.rw / r.rh;
+    const x = seatX + (r.x - seatX) * ee;
+    let y = seatY + (r.ground - seatY) * ee - Math.sin(Math.PI * ee) * bs.bh * 0.25;
+    if (e >= 1) y -= Math.abs(Math.sin(t * 2.6)) * bs.cell;
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(SANTA, x - w / 2, y - h, w, h);
+    ctx.restore();
+    if (t < GIVE[0]) { drawGiftBox(x + w * 0.08, y - h * 0.32, bs.bh * 0.2 * (h / r.rh), 0); return; }
+    const fromX = r.x + r.rw * 0.1, fromY = r.ground - r.rh * 0.32;
+    const toX = bs.x - bs.bw * 0.1, toY = bs.ground - bs.bh * 0.3;
+    const u = Math.min(1, (t - GIVE[0]) / (GIVE[1] - GIVE[0])), g = u * u * (3 - 2 * u);
+    drawGiftBox(fromX + (toX - fromX) * g, fromY + (toY - fromY) * g - Math.sin(Math.PI * g) * bs.bh * 0.18, bs.bh * 0.2, Math.sin(g * Math.PI) * 0.15);
+  }
+
   function drawSleigh(t, dt, pass) {
-    const [t0, t1] = pass === 1 ? T.sleigh1 : T.sleigh2;
+    const range = sleighRange(t, pass);
+    if (!range) return;
+    const [t0, t1] = range;
     if (t < t0 || t > t1) return;
-    const u = (t - t0) / (t1 - t0);
     const far = pass === 2;
-    const scale = far ? 0.55 : 1;
-    const px = L.px * scale;
-    const sw = sprites.sleigh.width * scale, sh = sprites.sleigh.height * scale;
-    const dw = sprites.deerA.width * scale, dh = sprites.deerA.height * scale;
-    const total = sw + px * 5 + dw * 2 + px * 2;
-    const dir = far ? -1 : 1;
-    const xLead = dir > 0 ? -total + u * (W + total * 1.6) : W + total - u * (W + total * 1.6);
-    const yBase = (far ? L.baseY - L.treeH * 0.95 : L.baseY - L.treeH * 0.62) + Math.sin(u * Math.PI * 2) * L.treeH * 0.04 - Math.sin(u * Math.PI) * L.treeH * 0.08;
-    const legs = Math.floor(t * 8) % 2;
-    {
-      sleighHits.push(dir > 0 ? { x0: xLead - px * 4, x1: xLead + total, y0: yBase, y1: yBase + sh * 1.3 } : { x0: xLead - total, x1: xLead + px * 4, y0: yBase, y1: yBase + sh * 1.3 });
+    let scale, dir, xLead, yBase, flying = true;
+    const sizes = sc => { const px = L.px * sc, sw = sprites.sleigh.width * sc, sh = sprites.sleigh.height * sc, dw = sprites.deerA.width * sc; return { px, sw, sh, dw, dh: sprites.deerA.height * sc, total: sw + px * 5 + dw * 2 + px * 2 }; };
+    if (pass < 3) {
+      const u = (t - t0) / (t1 - t0);
+      scale = far ? 0.55 : 1; dir = far ? -1 : 1;
+      const z = sizes(scale);
+      xLead = dir > 0 ? -z.total + u * (W + z.total * 1.6) : W + z.total - u * (W + z.total * 1.6);
+      yBase = (far ? L.baseY - L.treeH * 0.95 : L.baseY - L.treeH * 0.62) + Math.sin(u * Math.PI * 2) * L.treeH * 0.04 - Math.sin(u * Math.PI) * L.treeH * 0.08;
+    } else {
+      dir = -1;
+      const e0 = Math.min(1, (t - LAND[0]) / (LAND[1] - LAND[0])), e = e0 * e0 * (3 - 2 * e0);
+      scale = 1 + (LAND_SCALE - 1) * e;
+      const z = sizes(scale), p = landedPose();
+      const xFrom = W + z.total, yFrom = L.baseY - L.treeH * 0.62;
+      xLead = xFrom + (p.x - xFrom) * e;
+      yBase = yFrom + (p.y - yFrom) * e - Math.sin(Math.PI * e) * L.treeH * 0.06;
+      flying = e0 < 1;
+      if (!flying) { xLead = p.x; yBase = p.y; }
     }
+    const { px, sw, sh, dw, dh, total } = sizes(scale);
+    const legs = flying ? Math.floor(t * 8) % 2 : 0;
+    sleighHits.push(dir > 0 ? { x0: xLead - px * 4, x1: xLead + total, y0: yBase, y1: yBase + sh * 1.3 } : { x0: xLead - total, x1: xLead + px * 4, y0: yBase, y1: yBase + sh * 1.3 });
     ctx.save();
     ctx.globalAlpha = far ? 0.75 : 1;
     ctx.imageSmoothingEnabled = false;
@@ -563,8 +647,9 @@ requestAnimationFrame(loop);`.split('\n');
     if (dir < 0) ctx.scale(-1, 1);
     // positions in local space (facing right)
     const sX = 0, sY = 0;
-    const d1X = sw + px * 5, d1Y = sh * 0.32 + Math.sin(t * 8) * px * 0.8;
-    const d2X = d1X + dw + px * 2, d2Y = sh * 0.28 + Math.sin(t * 8 + 1.5) * px * 0.8;
+    const wob = flying ? 1 : 0;
+    const d1X = sw + px * 5, d1Y = sh * 0.32 + Math.sin(t * 8) * px * 0.8 * wob;
+    const d2X = d1X + dw + px * 2, d2Y = sh * 0.28 + Math.sin(t * 8 + 1.5) * px * 0.8 * wob;
     // reins
     ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = Math.max(1, px * 0.5);
     ctx.beginPath();
@@ -575,7 +660,11 @@ requestAnimationFrame(loop);`.split('\n');
     ctx.stroke();
     ctx.drawImage(legs ? sprites.deerA : sprites.deerB, d1X, d1Y, dw, dh);
     ctx.drawImage(legs ? sprites.leadB : sprites.leadA, d2X, d2Y, dw, dh);
-    const bob = Math.sin(t * 4) * px * 0.5;
+    const bob = flying ? Math.sin(t * 4) * px * 0.5 : 0;
+    if (t < HOP[0] && SANTA.complete && SANTA.naturalWidth) {         // Rourou in his Santa suit, sitting in the sleigh
+      const rh = 19 * px, rw = rh * SANTA.naturalWidth / SANTA.naturalHeight;
+      ctx.drawImage(SANTA, sX + 16 * px - rw / 2, sY + bob - 3 * px, rw, rh);
+    }
     ctx.drawImage(sprites.sleigh, sX, sY + bob, sw, sh);
     // rudolph's nose
     ctx.globalCompositeOperation = 'lighter';
@@ -583,7 +672,7 @@ requestAnimationFrame(loop);`.split('\n');
     ctx.drawImage(GLOW_RED, d2X + 18.5 * px - nz / 2, d2Y + 3.5 * px - nz / 2, nz, nz);
     ctx.restore();
     // sparkle trail from the back of the sleigh
-    if (!far || rng() < 0.4) {
+    if (flying && (!far || rng() < 0.4)) {
       const backX = dir > 0 ? xLead + px * 2 : xLead - px * 2;
       for (let i = 0; i < (far ? 1 : 2); i++) trail.push({ x: backX, y: yBase + sh * (0.75 + rng() * 0.25), vx: -dir * (10 + rng() * 25), vy: 8 + rng() * 18, life: 1, ch: '*.+'[(rng() * 3) | 0], s: far ? 0.7 : 1 });
     }
@@ -611,9 +700,7 @@ requestAnimationFrame(loop);`.split('\n');
         d.vy += 900 * dt; d.y += d.vy * dt;
         if (d.y >= ground) { d.y = ground; d.landed = t; }
       }
-      const age = d.landed < 0 ? 0 : t - d.landed;
-      if (age > 6) { drops.splice(i, 1); continue; }
-      const a = 1 - clamp((age - 4) / 2);
+      const a = 1;
       const [r, g, b] = d.col;
       for (let j = 0; j < 2; j++) for (let k = 0; k < 3; k++) {
         const rib = k === 1 || j === 1;
@@ -640,6 +727,7 @@ requestAnimationFrame(loop);`.split('\n');
   function drawText(t) {
     if (t < T.text) return 0;
     const lt = t - T.text;
+    const ta = ease((lt - 2.6) / 1.4);   // solid text fades in as the letter-pixels arrive
     ctx.font = `700 ${L.textCell * 1.45}px ${MONO}`;
     ctx.textBaseline = 'middle';
     let n = 0;
@@ -647,14 +735,43 @@ requestAnimationFrame(loop);`.split('\n');
       const k = ease((lt - p.delay) / 1.6);
       if (k <= 0) continue;
       const x = p.sx + (p.tx - p.sx) * k, y = p.sy + (p.ty - p.sy) * k;
-      let b = 0.8 + 0.2 * Math.sin(t * 3 + p.ph);
+      let b = 0.95 + 0.05 * Math.sin(t * 3 + p.ph);
       if (p.sparkle) b = 0.7 + 0.5 * Math.max(0, Math.sin(t * 4 + p.ph));
       const [r, g, bl] = p.col;
-      ctx.fillStyle = `rgba(${Math.min(255, r * b) | 0},${Math.min(255, g * b) | 0},${Math.min(255, bl * b) | 0},${(0.35 + 0.65 * k).toFixed(2)})`;
-      ctx.fillText(p.sparkle && k >= 1 ? '*' : p.ch, x, y);
+      ctx.fillStyle = `rgba(${Math.min(255, r * b) | 0},${Math.min(255, g * b) | 0},${Math.min(255, bl * b) | 0},${((0.35 + 0.65 * k) * (1 - ta)).toFixed(2)})`;
+      const c = L.textCell, sz = c * 0.9;
+      if (p.sparkle && k >= 1) { ctx.fillStyle = `rgba(255,255,255,${((0.5 + 0.5 * Math.max(0, Math.sin(t * 4 + p.ph))) * (1 - ta)).toFixed(2)})`; }
+      ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
       n++;
     }
-    // soft glow under the heart
+    // crisp, easy-to-read message
+    if (ta > 0 && L.lines) {
+      ctx.save();
+      ctx.globalAlpha = ta;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+      for (const ln of L.lines) {
+        ctx.font = `600 ${ln.size}px ${ROUND}`;
+        ctx.lineWidth = Math.max(3, ln.size * 0.14);
+        ctx.strokeStyle = 'rgba(6,9,18,0.9)';
+        let lx = L.cx, hx = 0, hy = 0, hs = 0;
+        if (ln.heart) {
+          const w = ctx.measureText(ln.t).width, hS = ln.size * 0.95;
+          lx = L.cx - (w + hS) / 2; ctx.textAlign = 'left';
+          hx = lx + w + hS / 2; hy = ln.y - hS * 0.4; hs = hS / 2;
+        }
+        const heartPath = () => { ctx.beginPath(); ctx.moveTo(hx, hy + hs * 0.9);
+          ctx.bezierCurveTo(hx - hs * 1.25, hy + hs * 0.05, hx - hs * 0.95, hy - hs * 0.95, hx, hy - hs * 0.35);
+          ctx.bezierCurveTo(hx + hs * 0.95, hy - hs * 0.95, hx + hs * 1.25, hy + hs * 0.05, hx, hy + hs * 0.9); };
+        ctx.strokeText(ln.t, lx, ln.y);
+        if (ln.heart) { heartPath(); ctx.stroke(); }
+        ctx.shadowColor = ln.col; ctx.shadowBlur = ln.size * 0.25;
+        ctx.fillStyle = ln.col;
+        ctx.fillText(ln.t, lx, ln.y);
+        if (ln.heart) { ctx.fillStyle = '#ff0000'; heartPath(); ctx.fill(); ctx.textAlign = 'center'; }
+        ctx.shadowBlur = 0;
+      }
+      ctx.restore();
+    }
     return n;
   }
 
@@ -670,7 +787,6 @@ requestAnimationFrame(loop);`.split('\n');
       ctx.font = `${fs}px ${MONO}`;
       ctx.fillStyle = '#9aa6c2';
       const lh = fs * 1.35, hy = top - lh * 2.6;
-      ctx.fillText('@bearcat · 2027', 14, hy);
       ctx.fillText(`rotation ${((stats.rot * 180 / Math.PI) % 360).toFixed(2)}°`, 14, hy + lh);
       ctx.fillText(`letters ${stats.count.toLocaleString('en-US')}`, 14, hy + lh * 2);
       const lightsOn = Math.round(lights.length * clamp((t - T.lights) / 4.5));
@@ -737,13 +853,26 @@ requestAnimationFrame(loop);`.split('\n');
   }
 
   function drawHint(t) {
-    const a = clamp((t - T.hint) / 1.5) * (0.35 + 0.15 * Math.sin(t * 2));
-    if (a <= 0) return;
-    ctx.globalAlpha = a;
-    ctx.font = `${L.codeFs}px ${MONO}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-    ctx.fillStyle = '#9aa6c2';
-    ctx.fillText("tap the tree for sparkles · tap here to replay", W / 2, H - 8);
+    ctx.font = `700 ${L.codeFs}px ${MONO}`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    // tap hints: each shows only while its action is possible (Santa on screen / tree finished) and until the viewer has tried it
+    const lines = [
+      [hintP, 'tap Santa for a present', '255,214,120'],
+      [hintS, 'tap the tree or sky for sparkles', '170,220,255'],
+    ];
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+    lines.forEach(([k, txt, col], i) => {
+      if (k < 0.02) return;
+      ctx.globalAlpha = k * (0.7 + 0.3 * pulse);
+      ctx.fillStyle = `rgb(${col})`;
+      ctx.fillText(txt, 14, 14 + L.codeFs * 1.9 + i * L.codeFs * 1.5);
+    });
+    const ar = clamp((t - T.hint) / 1.5) * (0.3 + 0.12 * Math.sin(t * 2));
+    if (ar > 0) {
+      ctx.font = `${L.codeFs}px ${MONO}`; ctx.textBaseline = 'bottom';
+      ctx.globalAlpha = ar; ctx.fillStyle = '#9aa6c2';
+      ctx.fillText('tap down here to replay', W / 2, H - 8);
+    }
     ctx.textAlign = 'left'; ctx.globalAlpha = 1;
   }
 
@@ -762,7 +891,7 @@ requestAnimationFrame(loop);`.split('\n');
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     let t = (now - start) / 1000;
-    if (reduce) t = Math.max(t, 33);
+    if (reduce) t = Math.max(t, 40);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     sleighHits = [];
     flash = Math.max(0, flash - dt * 1.2);
@@ -771,14 +900,19 @@ requestAnimationFrame(loop);`.split('\n');
     drawFloor();
     const stats = drawTree(t);
     drawGifts(t);
+    drawBear(t);
+    drawHandover(t);
     drawStar(t);
     drawSleigh(t, dt, 1);         // near pass flies in front
+    drawSleigh(t, dt, 3);         // then the sleigh lands beside Mianmian
     drawDrops(dt, t);
     drawTrail(dt);
     drawSnow(reduce ? dt * 0.3 : dt, t);
     drawText(t);
     drawPanel(t, stats);
     drawClock(t);
+    hintP += ((t > 0.6 && !didPresent ? 1 : 0) - hintP) * Math.min(1, dt * 5);
+    hintS += ((t > 0.6 && !didSparkle ? 1 : 0) - hintS) * Math.min(1, dt * 5);
     drawHint(t);
     drawMusicLabel(t);
     requestAnimationFrame(frame);
@@ -792,10 +926,9 @@ requestAnimationFrame(loop);`.split('\n');
     if (!audioAsked) { audioAsked = true; setMusic(true); }
     ensureAudio();
     const hit = sleighHits.find(h => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1);
-    if (hit) { dropGift(x, y); return; }
-    const onTree = Math.abs(x - L.cx) < L.treeH * 0.45 && y > L.baseY - L.treeH * 1.08 && y < L.baseY + L.ch;
-    if (onTree && t > T.build1) { burst(x, y); return; }
-    if (t > T.text + 2 && y > L.baseY) { start = performance.now(); trail = []; drops = []; }
+    if (hit) { dropGift(x, y); didPresent = true; return; }
+    if (t > 0.6 && y < L.baseY + L.ch) { burst(x, y); didSparkle = true; return; }
+    if (t > T.text + 2 && y > L.baseY) { start = performance.now(); trail = []; drops = []; didPresent = didSparkle = false; }
   });
   window.addEventListener('resize', layout);
 
