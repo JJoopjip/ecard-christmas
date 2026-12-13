@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Merry Christmas 2026 from your Bearcat</title>
+<title>Merry Christmas 2027 from your Bearcat</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="An animated tree made of letters, a raccoon Santa flying a sleigh, and the message Merry Christmas 2026 from your Bearcat"></canvas>
+<canvas id="c" aria-label="An animated tree made of letters, a raccoon Santa flying a sleigh, and the message Merry Christmas 2027 from your Bearcat"></canvas>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -132,7 +132,7 @@ function draw(t) {
 const santa = new Sleigh({ driver: 'raccoon', hat: true });
 santa.reins(rudolph, dasher);
 santa.fly({ from: 'left', to: 'right', bob: 0.6 });
-message.write('Merry Christmas 2026');
+message.write('Merry Christmas 2027');
 message.write('from your Bearcat!', heart);
 requestAnimationFrame(loop);`.split('\n');
   function tokenize(line) {
@@ -208,6 +208,70 @@ requestAnimationFrame(loop);`.split('\n');
   let stars = [], snow = [], trail = [], textParts = [];
   let start = performance.now();
   let fontsReady = false;
+  let drops = [], flash = 0, sleighHits = [];
+
+  // ---------- sound (synthesized, starts on first tap) ----------
+  let actx = null, musicOn = false, musicTimer = null, nextNote = 0, noteIdx = 0, audioAsked = false;
+  const E = 659.25, G = 783.99, C = 523.25, D = 587.33, F = 698.46;
+  const MEL = [[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,4],
+               [F,1],[F,1],[F,1.5],[F,.5],[F,1],[E,1],[E,1],[E,.5],[E,.5],[E,1],[D,1],[D,1],[E,1],[D,2],[G,2],[0,2]];
+  const SPB = 0.38;
+  function tone(f, t, dur, vol, type) {
+    if (!actx || !f) return;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  }
+  function pump() {
+    if (!actx || !musicOn) return;
+    while (nextNote < actx.currentTime + 0.3) {
+      const [f, b] = MEL[noteIdx];
+      tone(f, nextNote, b * SPB * 1.6, 0.07, 'triangle');
+      tone(f * 2, nextNote, b * SPB, 0.015, 'sine');
+      nextNote += b * SPB;
+      noteIdx = (noteIdx + 1) % MEL.length;
+    }
+  }
+  function ensureAudio() {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) { actx = null; }
+    return !!actx;
+  }
+  function setMusic(on) {
+    if (on && !ensureAudio()) return;
+    musicOn = on;
+    clearInterval(musicTimer);
+    if (on) { nextNote = actx.currentTime + 0.05; noteIdx = 0; musicTimer = setInterval(pump, 100); pump(); }
+  }
+  function chime() {
+    if (!actx) return;
+    const f = [880, 987.77, 1108.73, 1318.51, 1479.98][(Math.random() * 5) | 0];
+    tone(f, actx.currentTime, 1.1, 0.09, 'sine');
+    tone(f * 2.01, actx.currentTime, 0.5, 0.03, 'sine');
+  }
+  function pop() { if (actx) { tone(330, actx.currentTime, 0.12, 0.08, 'square'); tone(660, actx.currentTime + 0.05, 0.15, 0.05, 'triangle'); } }
+
+  // ---------- tap effects ----------
+  const BURST = ['255,214,120', '255,90,100', '140,230,130', '255,250,235', '130,190,255'];
+  function burst(x, y) {
+    for (let i = 0; i < 30; i++) {
+      const a = rng() * 6.283, v = 40 + rng() * 120;
+      trail.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, ch: '*+.@'[(rng() * 4) | 0], s: 1.1, col: BURST[(rng() * BURST.length) | 0] });
+    }
+    flash = 1; chime();
+  }
+  function dropGift(x, y) {
+    if (drops.length > 14) return;
+    const cols = [[70,105,220],[214,40,44],[242,193,78],[90,190,120]];
+    drops.push({ x, y, vy: 0, col: cols[(rng() * cols.length) | 0], landed: -1 });
+    pop();
+  }
 
   function layout() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -262,13 +326,13 @@ requestAnimationFrame(loop);`.split('\n');
     o.font = `600 ${size1}px ${ROUND}`;
     o.fillStyle = '#ffffff';
     o.fillText('Merry Christmas', off.width / 2, size1 * 0.9);
-    o.fillText('2026', off.width / 2, size1 * 0.9 + lh1);
+    o.fillText('2027', off.width / 2, size1 * 0.9 + lh1);
     o.font = `600 ${size3}px ${ROUND}`;
     w3 = o.measureText(line3).width;
     const heartS = size3 * 0.95;
     const x3 = off.width / 2 - (w3 + heartS) / 2;
     const y3 = size1 * 0.9 + lh1 + size3 * 1.35;
-    o.textAlign = 'left'; o.fillStyle = '#ffd000';
+    o.textAlign = 'left'; o.fillStyle = '#ff5fb0';
     o.fillText(line3, x3, y3);
     // heart drawn as a path so every device shows the same red heart
     const hx = x3 + w3 + heartS / 2, hy = y3 - heartS * 0.4, hs = heartS / 2;
@@ -291,7 +355,7 @@ requestAnimationFrame(loop);`.split('\n');
         const r = data[i], g = data[i + 1], b = data[i + 2];
         let col, chars;
         if (r > 200 && g < 80) { col = [255, 70, 85]; chars = '@@%#'; }
-        else if (b < 120) { col = [255, 220, 110]; chars = '*%#@+'; }
+        else if (g < 150 && b > 120) { col = [255, 105, 185]; chars = '@%#*&'; }
         else { col = [238, 242, 255]; chars = '#%@*&'; }
         textParts.push({
           tx: ox + x, ty: oy + y, col, ch: chars[(rng() * chars.length) | 0],
@@ -376,7 +440,7 @@ requestAnimationFrame(loop);`.split('\n');
       const p = c.p;
       let b = 0.45 + 0.8 * clamp((c.z + 0.39) / 0.78);
       let ch2 = p.ch;
-      if (p.kind === 3) b = Math.max(b, 0.55) * (0.65 + 0.35 * Math.sin(t * p.sp + p.ph)) + 0.25;
+      if (p.kind === 3) b = Math.max(b, 0.55) * (0.65 + 0.35 * Math.sin(t * p.sp + p.ph)) + 0.25 + flash * 0.6;
       if (c.fresh < 0.08) { ch2 = '@'; b = 1.25; } // newly typed letters flash
       const [r, g, bl] = p.col;
       ctx.fillStyle = `rgb(${Math.min(255, r * b) | 0},${Math.min(255, g * b) | 0},${Math.min(255, bl * b) | 0})`;
@@ -391,7 +455,7 @@ requestAnimationFrame(loop);`.split('\n');
       if (g.p.kind === 3) {
         const tw = 0.55 + 0.45 * Math.sin(t * g.p.sp + g.p.ph);
         const sz = L.fs * (2.2 + tw * 1.4);
-        ctx.globalAlpha = 0.55 * front * tw * pop;
+        ctx.globalAlpha = Math.min(1, 0.55 + flash * 0.45) * front * tw * pop;
         ctx.drawImage(g.p.col[2] > 200 ? GLOW_WHITE : GLOW_GOLD, g.sx - sz / 2 + L.cw / 2, g.sy - sz / 2, sz, sz);
       } else {
         const sz = L.fs * (g.p.big ? 3 : 2.2);
@@ -489,6 +553,9 @@ requestAnimationFrame(loop);`.split('\n');
     const xLead = dir > 0 ? -total + u * (W + total * 1.6) : W + total - u * (W + total * 1.6);
     const yBase = (far ? L.baseY - L.treeH * 0.95 : L.baseY - L.treeH * 0.62) + Math.sin(u * Math.PI * 2) * L.treeH * 0.04 - Math.sin(u * Math.PI) * L.treeH * 0.08;
     const legs = Math.floor(t * 8) % 2;
+    {
+      sleighHits.push(dir > 0 ? { x0: xLead - px * 4, x1: xLead + total, y0: yBase, y1: yBase + sh * 1.3 } : { x0: xLead - total, x1: xLead + px * 4, y0: yBase, y1: yBase + sh * 1.3 });
+    }
     ctx.save();
     ctx.globalAlpha = far ? 0.75 : 1;
     ctx.imageSmoothingEnabled = false;
@@ -529,8 +596,33 @@ requestAnimationFrame(loop);`.split('\n');
       p.life -= dt * 0.8; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.life <= 0) { trail.splice(i, 1); continue; }
       ctx.font = `700 ${L.fs * p.s}px ${MONO}`;
-      ctx.fillStyle = `rgba(255,214,120,${(p.life * 0.9).toFixed(2)})`;
+      ctx.fillStyle = `rgba(${p.col || '255,214,120'},${(p.life * 0.9).toFixed(2)})`;
       ctx.fillText(p.ch, p.x, p.y);
+    }
+  }
+
+  function drawDrops(dt, t) {
+    ctx.font = `700 ${L.fs}px ${MONO}`;
+    ctx.textBaseline = 'middle';
+    const ground = L.baseY + L.ch * 1.2;
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      if (d.landed < 0) {
+        d.vy += 900 * dt; d.y += d.vy * dt;
+        if (d.y >= ground) { d.y = ground; d.landed = t; }
+      }
+      const age = d.landed < 0 ? 0 : t - d.landed;
+      if (age > 6) { drops.splice(i, 1); continue; }
+      const a = 1 - clamp((age - 4) / 2);
+      const [r, g, b] = d.col;
+      for (let j = 0; j < 2; j++) for (let k = 0; k < 3; k++) {
+        const rib = k === 1 || j === 1;
+        ctx.fillStyle = rib ? `rgba(245,242,235,${a})` : `rgba(${r},${g},${b},${a})`;
+        ctx.fillText(rib ? '%' : '#', d.x + (k - 1.5) * L.cw, d.y - (2 - j) * L.ch);
+      }
+      ctx.fillStyle = `rgba(245,242,235,${a})`;
+      ctx.fillText('@', d.x - L.cw * 1.2, d.y - 3 * L.ch);
+      ctx.fillText('@', d.x + L.cw * 0.2, d.y - 3 * L.ch);
     }
   }
 
@@ -578,7 +670,7 @@ requestAnimationFrame(loop);`.split('\n');
       ctx.font = `${fs}px ${MONO}`;
       ctx.fillStyle = '#9aa6c2';
       const lh = fs * 1.35, hy = top - lh * 2.6;
-      ctx.fillText('@bearcat · 2026', 14, hy);
+      ctx.fillText('@bearcat · 2027', 14, hy);
       ctx.fillText(`rotation ${((stats.rot * 180 / Math.PI) % 360).toFixed(2)}°`, 14, hy + lh);
       ctx.fillText(`letters ${stats.count.toLocaleString('en-US')}`, 14, hy + lh * 2);
       const lightsOn = Math.round(lights.length * clamp((t - T.lights) / 4.5));
@@ -651,8 +743,18 @@ requestAnimationFrame(loop);`.split('\n');
     ctx.font = `${L.codeFs}px ${MONO}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
     ctx.fillStyle = '#9aa6c2';
-    ctx.fillText("tap to play again", W / 2, H - 8);
+    ctx.fillText("tap the tree for sparkles · tap here to replay", W / 2, H - 8);
     ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+  }
+
+  function drawMusicLabel(t) {
+    ctx.font = `${L.codeFs}px ${MONO}`;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    const wait = !audioAsked;
+    ctx.globalAlpha = wait ? 0.55 + 0.35 * Math.sin(t * 3) : 0.55;
+    ctx.fillStyle = '#9aa6c2';
+    ctx.fillText(wait ? 'tap for music' : musicOn ? 'music: on' : 'music: off', 14, 14);
+    ctx.globalAlpha = 1;
   }
 
   // ---------- loop ----------
@@ -662,6 +764,8 @@ requestAnimationFrame(loop);`.split('\n');
     let t = (now - start) / 1000;
     if (reduce) t = Math.max(t, 33);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    sleighHits = [];
+    flash = Math.max(0, flash - dt * 1.2);
     drawBackground(t);
     drawSleigh(t, dt, 2);         // far pass flies behind the tree
     drawFloor();
@@ -669,18 +773,29 @@ requestAnimationFrame(loop);`.split('\n');
     drawGifts(t);
     drawStar(t);
     drawSleigh(t, dt, 1);         // near pass flies in front
+    drawDrops(dt, t);
     drawTrail(dt);
     drawSnow(reduce ? dt * 0.3 : dt, t);
     drawText(t);
     drawPanel(t, stats);
     drawClock(t);
     drawHint(t);
+    drawMusicLabel(t);
     requestAnimationFrame(frame);
   }
 
-  canvas.addEventListener('click', () => {
+  canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
     const t = (performance.now() - start) / 1000;
-    if (t > T.text + 2) { start = performance.now(); trail = []; }
+    if (x < 130 && y < 40) { audioAsked = true; setMusic(!musicOn); return; }
+    if (!audioAsked) { audioAsked = true; setMusic(true); }
+    ensureAudio();
+    const hit = sleighHits.find(h => x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1);
+    if (hit) { dropGift(x, y); return; }
+    const onTree = Math.abs(x - L.cx) < L.treeH * 0.45 && y > L.baseY - L.treeH * 1.08 && y < L.baseY + L.ch;
+    if (onTree && t > T.build1) { burst(x, y); return; }
+    if (t > T.text + 2 && y > L.baseY) { start = performance.now(); trail = []; drops = []; }
   });
   window.addEventListener('resize', layout);
 
