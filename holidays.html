@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Merry Christmas and Happy Holidays 2026</title>
+<title>Merry Christmas and Happy New Year 2027</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Fredoka:wght@600&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="An animated tree made of letters, Santa flying a sleigh, and the message Merry Christmas and Happy Holidays 2026"></canvas>
+<canvas id="c" aria-label="An animated tree made of letters, Santa flying a sleigh, and the message Merry Christmas and Happy New Year 2027"></canvas>
 <script>
 (() => {
   const canvas = document.getElementById('c');
@@ -139,7 +139,7 @@ function draw(t) {
 const santa = new Sleigh({ driver: 'santa', beard: true });
 santa.reins(rudolph, dasher);
 santa.fly({ from: 'left', to: 'right', bob: 0.6 });
-message.write('Merry Christmas and Happy Holidays 2026');
+message.write('Merry Christmas and Happy New Year 2027');
 requestAnimationFrame(loop);`.split('\n');
   function tokenize(line) {
     const out = []; // {text, color}
@@ -319,7 +319,7 @@ requestAnimationFrame(loop);`.split('\n');
     const w1 = o.measureText('Merry Christmas').width;
     if (w1 > maxW * 0.97) size1 *= maxW * 0.97 / w1;
     size1 = Math.min(size1, (H - L.baseY - L.ch * 1.5 - 24) / 3.4);
-    const line2 = 'and Happy Holidays 2026';
+    const line2 = 'and Happy New Year 2027';
     let size2 = size1 * 0.9;
     o.font = `600 ${size2}px ${ROUND}`;
     const w2 = o.measureText(line2).width;
